@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHUNITHM ボーダー計算</title>
+<!-- UI polish follows unslop by Damir Sokolovsky (@heydamir), CC BY 4.0 — https://github.com/heydamir/unslop -->
+<style>
+  :root{
+    --bg:#141415; --card:#19191b; --raised:#232325;
+    --line:rgba(237,237,237,.08); --line2:rgba(237,237,237,.14);
+    --t1:#ededed; --t2:#a1a1a6; --t3:#85858b;
+    --jc:#f2c94c; --j:#f2994a; --a:#5cc96b; --m:#8e8e94; --ng:#e5484d;
+    --ease:cubic-bezier(0.22,1,0.36,1);
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--t1);
+    font:400 15px/22px system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;}
+  .wrap{max-width:480px;margin:0 auto;padding:24px 16px 40px}
+  h1{font-size:16px;font-weight:600;margin:0 0 16px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px 16px;margin-bottom:12px}
+  label{display:flex;align-items:center;gap:8px;font-size:13px;line-height:20px;color:var(--t2);margin-bottom:4px}
+  input{width:100%;height:36px;background:var(--raised);border:1px solid var(--line);color:var(--t1);
+    border-radius:8px;padding:0 10px;font:500 16px var(--mono);font-variant-numeric:tabular-nums;
+    transition:border-color 140ms var(--ease)}
+  input::placeholder{color:var(--t3);font-weight:400}
+  input:focus{outline:none;border-color:var(--line2);box-shadow:0 0 0 2px rgba(237,237,237,.12)}
+  .row{display:flex;gap:8px}
+  .row > :first-child{flex:1;min-width:0}
+  button{height:36px;background:var(--raised);border:1px solid var(--line);color:var(--t1);border-radius:8px;
+    padding:0 12px;font:500 14px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:background-color 140ms var(--ease),border-color 140ms var(--ease),color 140ms var(--ease),transform 120ms var(--ease)}
+  button:hover{background:#2a2a2d;border-color:var(--line2)}
+  button:active{transform:scale(.97)}
+  button:focus-visible{outline:2px solid var(--t2);outline-offset:2px}
+  button.on,button.on:hover{background:var(--jc);color:#1a1712;border-color:var(--jc)}
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input[type=number]{-moz-appearance:textfield}
+  button.quiet{background:none;border-color:transparent;color:var(--t3);height:32px;padding:0 8px}
+  button.quiet:hover{color:var(--t1);background:var(--raised)}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end}
+  .num{position:relative}
+  .num input{padding-right:28px;background:#1c1c1e;border:1px dashed var(--line2)}
+  .col.filled .num input{background:var(--raised);border:1px solid var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+  .num input:focus{border-color:var(--t3)}
+  .col.filled .num input:focus{border-color:var(--c)}
+  .clr{width:20px;height:20px;flex:none;padding:0;border:none;border-radius:4px;
+    background:none;color:var(--t2);display:none;align-items:center;justify-content:center}
+  .clr:hover{background:#38383c;color:var(--t1);border-color:var(--line2)}
+  .clr svg{width:8px;height:8px;stroke:currentColor;stroke-width:1.5;fill:none}
+  .col.filled .clr{display:flex}
+  .lab .clr{margin-right:4px}
+  button.sq{width:36px;padding:0;flex:none}
+  .ix{width:10px;height:10px;stroke:currentColor;stroke-width:1.6;fill:none;display:block}
+  .lab{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .lab label{margin:0}
+  .step{position:absolute;top:3px;bottom:3px;right:3px;width:22px;display:flex;flex-direction:column;gap:2px}
+  .step button{flex:1;height:auto;padding:0;border:none;border-radius:4px;background:#2c2c2f;color:var(--t2);
+    display:flex;align-items:center;justify-content:center}
+  .step button:hover{background:#38383c;color:var(--t1)}
+  .step svg{width:8px;height:6px;fill:currentColor}
+  .bar::before{content:"";width:3px;height:12px;border-radius:2px;background:currentColor;flex:none}
+  .cj{color:var(--j)} .ca{color:var(--a)} .cm{color:var(--m)} .cjc{color:var(--jc)}
+  .panel-foot{display:flex;justify-content:flex-end;margin-top:8px}
+
+  /* result */
+  .status{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .tscore{font:500 20px/28px var(--mono);font-variant-numeric:tabular-nums}
+  .tscore small{font:600 13px system-ui,sans-serif;color:var(--t2);margin-left:8px}
+  .margin.ng{color:var(--ng)}
+  .margin{font:400 13px/20px var(--mono);color:var(--t2);font-variant-numeric:tabular-nums}
+  .big{font:500 40px/44px var(--mono);font-variant-numeric:tabular-nums;color:var(--jc);margin:8px 0 4px;text-align:center}
+  .big small{font-size:20px;color:var(--t2)}
+  .sub{text-align:center;font:400 13px/20px var(--mono);color:var(--t2)}
+  .rank{text-align:center;font-weight:600;font-size:16px;color:var(--t1)}
+
+  .gauge{margin-top:16px}
+  .track{position:relative;display:flex;height:12px;background:var(--raised);border-radius:6px;overflow:hidden}
+  .track span{height:100%;transition:width 300ms var(--ease)}
+  .track .tick{position:absolute;z-index:1;top:0;bottom:0;width:1px;background:var(--t1);opacity:.6}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font:400 12px/16px var(--mono);color:var(--t3)}
+  .legend span{display:flex;align-items:center;gap:6px}
+
+  .list{margin-top:16px;border-top:1px solid var(--line)}
+  .list{display:grid;grid-template-columns:1fr repeat(4,auto)}
+  .li{display:contents}
+  .li > span{display:flex;align-items:center;justify-content:flex-end;height:36px;padding-left:16px;
+    border-bottom:1px solid var(--line);font:400 15px var(--mono);font-variant-numeric:tabular-nums;color:var(--t2);white-space:nowrap}
+  .li > .sc{justify-content:flex-start;padding-left:0;color:var(--t1);font-weight:500}
+  .li > .hi{color:var(--t1);font-weight:600}
+  .more{font:400 12px/16px var(--mono);color:var(--t3);padding-top:8px;text-align:center}
+
+  .cmp{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 16px;margin-top:16px;
+    font:400 14px/20px var(--mono);font-variant-numeric:tabular-nums}
+  .cmp .h{color:var(--t3);font-size:12px}
+  .cmp .r{text-align:right}
+  .pos{color:var(--t1)} .neg{color:var(--ng)}
+  .msg{color:var(--t3);font-size:14px;text-align:center}
+  .foot{color:var(--t3);font-size:12px;line-height:16px;text-align:center;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CHUNITHM ボーダー計算</h1>
+
+  <div class="panel">
+    <label for="notes">総ノーツ数</label>
+    <input id="notes" type="number" inputmode="numeric" min="1" placeholder="2000">
+  </div>
+
+  <div class="panel">
+    <label for="target">目標スコア</label>
+    <div class="row">
+      <input id="target" type="number" inputmode="numeric" placeholder="空欄で内訳から">
+      <button data-t="1007500">SSS</button>
+      <button data-t="1009000">SSS+</button>
+      <button class="sq" data-t="" aria-label="目標をクリア"><svg class="ix" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1 1 9"/></svg></button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="grid3">
+      <div class="col"><div class="lab"><label class="bar cj" for="j">JUSTICE</label><button type="button" class="clr" tabindex="-1" aria-label="消す"><svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1 1 7"/></svg></button></div><div class="num" style="--c:var(--j)"><input id="j" type="number" inputmode="numeric" min="0"><div class="step"><button type="button" tabindex="-1" data-step="1" aria-label="増やす"><svg viewBox="0 0 8 6"><path d="M4 0 8 6H0z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="減らす"><svg viewBox="0 0 8 6"><path d="M0 0h8L4 6z"/></svg></button></div></div></div>
+      <div class="col"><div class="lab"><label class="bar ca" for="a">ATTACK</label><button type="button" class="clr" tabindex="-1" aria-label="消す"><svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1 1 7"/></svg></button></div><div class="num" style="--c:var(--a)"><input id="a" type="number" inputmode="numeric" min="0"><div class="step"><button type="button" tabindex="-1" data-step="1" aria-label="増やす"><svg viewBox="0 0 8 6"><path d="M4 0 8 6H0z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="減らす"><svg viewBox="0 0 8 6"><path d="M0 0h8L4 6z"/></svg></button></div></div></div>
+      <div class="col"><div class="lab"><label class="bar cm" for="m">MISS</label><button type="button" class="clr" tabindex="-1" aria-label="消す"><svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1 1 7"/></svg></button></div><div class="num" style="--c:var(--m)"><input id="m" type="number" inputmode="numeric" min="0"><div class="step"><button type="button" tabindex="-1" data-step="1" aria-label="増やす"><svg viewBox="0 0 8 6"><path d="M4 0 8 6H0z"/></svg></button><button type="button" tabindex="-1" data-step="-1" aria-label="減らす"><svg viewBox="0 0 8 6"><path d="M0 0h8L4 6z"/></svg></button></div></div></div>
+      <button class="sq" id="reset" aria-label="内訳をクリア"><svg class="ix" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1 1 9"/></svg></button>
+    </div>
+      </div>
+
+  <div class="panel" id="out"><div class="msg">総ノーツ数を入力</div></div>
+
+</div>
+
+<script>
+const MAX = 1010000;
+const COST = {J:10000, A:510000, M:1010000};
+const COLOR = {J:'var(--j)', A:'var(--a)', M:'var(--m)'};
+const CLS = {J:'cj', A:'ca', M:'cm'};
+const RANKS = [[1009000,'SSS+'],[1007500,'SSS'],[1005000,'SS+'],[1000000,'SS'],[990000,'S+'],
+  [975000,'S'],[950000,'AAA'],[925000,'AA'],[900000,'A'],[800000,'BBB'],[700000,'BB'],
+  [600000,'B'],[500000,'C'],[0,'D']];
+const LIMIT = 60;
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('ja-JP');
+const sgn = n => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
+const rankOf = s => RANKS.find(r => s >= r[0])[1];
+const tag = k => `<span class="${CLS[k]}">${k}</span>`;
+
+function val(id){
+  const v = $(id).value.trim();
+  if (v === '') return null;
+  const n = Math.floor(Number(v));
+  return isNaN(n) || n < 0 ? null : n;
+}
+function scoreOf(N, j, a, m){
+  return Math.floor((MAX*(N-j-a-m) + 1000000*j + 500000*a) / N);
+}
+function set(html){ $('out').innerHTML = html; }
+
+// 許容ゲージ:budget に対する各判定の減点割合
+function gauge(v, budget, ticks){
+  const parts = ['J','A','M'].map(k => [k, COST[k]*(v[k]||0)]);
+  const used = parts.reduce((s,p) => s + p[1], 0);
+  const scale = Math.max(budget, used) || 1;
+  let segs = parts.map(([k,l]) => `<span style="width:${l/scale*100}%;background:${COLOR[k]}"></span>`).join('');
+  const tk = (ticks||[]).map(([b]) => `<i class="tick" style="left:${b/scale*100}%"></i>`).join('')
+    + (used > budget ? `<i class="tick" style="left:${budget/scale*100}%;background:var(--ng);opacity:1"></i>` : '');
+  const leg = parts.filter(p => p[1] > 0)
+    .map(([k,l]) => `<span class="bar ${CLS[k]}"><span style="color:var(--t3)">${k} ${fmt(v[k])}</span></span>`).join('')
+    + (ticks||[]).map(([,name]) => `<span>| ${name}</span>`).join('');
+  return `<div class="gauge"><div class="track">${segs}${tk}</div>${leg ? `<div class="legend">${leg}</div>` : ''}</div>`;
+}
+
+function row(N, j, a, m, free = []){
+  const jc = N - j - a - m, s = scoreOf(N, j, a, m);
+  const c = k => free.includes(k) ? ' hi' : '';
+  return `<div class="li"><span class="sc">${fmt(s)}</span>`
+    + `<span><span class="cjc">JC</span>${jc}</span>`
+    + `<span class="${c('J')}">${tag('J')}${j}</span>`
+    + `<span class="${c('A')}">${tag('A')}${a}</span>`
+    + `<span class="${c('M')}">${tag('M')}${m}</span></div>`;
+}
+
+function calc(){
+  document.querySelectorAll('.col').forEach(n => n.classList.toggle('filled', n.querySelector('input').value.trim() !== ''));
+  const t0 = $('target').value.trim();
+  document.querySelectorAll('[data-t]').forEach(b =>
+    b.classList.toggle('on', b.dataset.t !== '' && b.dataset.t === t0));
+
+  const N = val('notes');
+  if (!N) return set('<div class="msg">総ノーツ数を入力</div>');
+  const v = {J:val('j'), A:val('a'), M:val('m')};
+  const used = (v.J||0) + (v.A||0) + (v.M||0);
+  if (used > N) return set('<div class="msg" style="color:var(--ng)">内訳 > 総ノーツ数</div>');
+
+  const T = val('target');
+  const loss = COST.J*(v.J||0) + COST.A*(v.A||0) + COST.M*(v.M||0);
+
+  // 目標なし:内訳からスコア
+  if (T === null){
+    const s = scoreOf(N, v.J||0, v.A||0, v.M||0);
+    const rows = [[1007500,'SSS'],[1009000,'SSS+']].map(([b,name]) => {
+      const rem = (MAX - b)*N - loss;
+      const jv = rem >= 0 ? Math.floor(rem/COST.J) : -Math.ceil(-rem/COST.J);
+      const c = s >= b ? 'pos' : 'neg';
+      return `<span>${name}</span><span class="r ${c}">${sgn(s-b)}</span><span class="r ${c}">${sgn(jv)}</span>`;
+    }).join('');
+    const sssBudget = (MAX-1007500)*N;
+    return set(`<div class="big">${fmt(s)}</div><div class="rank">${rankOf(s)}</div>`
+      + `<div class="cmp"><span class="h"></span><span class="h r">点差</span><span class="h r">${tag('J')}換算</span>${rows}</div>`
+      + gauge(v, sssBudget, [[(MAX-1009000)*N,'SSS+']]).replace('<div class="legend">', '<div class="legend"><span>枠 SSS</span>'));
+  }
+
+  if (T > MAX) return set('<div class="msg" style="color:var(--ng)">目標 > 1,010,000</div>');
+
+  const budget = (MAX - T)*N;
+  const rem = budget - loss;
+  const tHead = `<span class="tscore">${fmt(T)}<small>${rankOf(T)}</small></span>`;
+
+  if (rem < 0){
+    const need = Math.ceil(-rem/COST.J);
+    return set(`<div class="status">${tHead}<span class="margin ng">${tag('J')}換算 −${fmt(need)}</span></div>`
+      + gauge(v, budget));
+  }
+
+  const free = ['J','A','M'].filter(k => v[k] === null);
+  const head = `<div class="status">${tHead}<span class="margin">${tag('J')}換算 残り ${fmt(Math.floor(rem/COST.J))}</span></div>`;
+
+  if (free.length === 0){
+    return set(head + gauge(v, budget) + `<div class="list">${row(N, v.J, v.A, v.M)}</div>`);
+  }
+
+  const inner = free[0];        // J > A > M
+  const outer = free.slice(1);
+  const rows = [];
+  let truncated = false;
+  (function walk(idx, r, left, cur){
+    if (rows.length >= LIMIT){ truncated = true; return; }
+    if (idx < 0){
+      const c = {...cur, [inner]: Math.min(Math.floor(r/COST[inner]), left)};
+      rows.push(row(N, c.J, c.A, c.M, free));
+      return;
+    }
+    const k = outer[idx];
+    const maxK = Math.min(Math.floor(r/COST[k]), left);
+    for (let n = 0; n <= maxK; n++){
+      if (rows.length >= LIMIT){ truncated = true; return; }
+      walk(idx-1, r - COST[k]*n, left - n, {...cur, [k]: n});
+    }
+  })(outer.length - 1, rem, N - used, {J:v.J||0, A:v.A||0, M:v.M||0});
+
+  set(head + gauge(v, budget) + `<div class="list">${rows.join('')}</div>`
+    + (truncated ? `<div class="more">先頭 ${LIMIT} 件</div>` : ''));
+}
+
+document.querySelectorAll('.clr').forEach(b => b.addEventListener('click', () => {
+  b.closest('.col').querySelector('input').value = ''; calc();
+}));
+
+// 三角ボタン(長押しで連続)
+document.querySelectorAll('[data-step]').forEach(btn => {
+  const input = btn.closest('.num').querySelector('input');
+  let timer = null;
+  const bump = () => {
+    const cur = val(input.id);
+    const next = Math.max(0, (cur ?? 0) + Number(btn.dataset.step));
+    input.value = next; calc();
+  };
+  const stop = () => { clearTimeout(timer); clearInterval(timer); timer = null; };
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault(); bump();
+    timer = setTimeout(() => { timer = setInterval(bump, 60); }, 400);
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+});
+
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', calc));
+document.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => {
+  $('target').value = b.dataset.t; calc();
+}));
+$('reset').addEventListener('click', () => { ['j','a','m'].forEach(id => $(id).value=''); calc(); });
+</script>
+</body>
+</html>
